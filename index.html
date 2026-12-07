@@ -29,7 +29,7 @@
 </div>
 <div class="actions"><button class="primary" id="calculate">Calcular resultados</button><button class="secondary" id="play">▶ Iniciar animación</button><button class="secondary" id="pause">⏸ Pausar</button><button class="outline" id="reset">↺ Reiniciar</button><button class="outline" id="compare">＋ Guardar comparación</button></div>
 <div class="status" id="status" aria-live="polite">Cambia los valores y pulsa “Calcular resultados”.</div>
-<div class="formula"><strong>Fórmulas usadas</strong><p>Posición horizontal: x = v₀t + ½at²</p><p>Velocidad horizontal: v = v₀ + at</p><p>Caída vertical desde reposo: d = ½gt² · h = h₀ − d</p><p>Caída libre vertical: h = h₀ + v₀t − ½gt² · v = v₀ − gt</p><p>Fuerza: F = ma · Peso: P = mg</p><p class="small">El objeto llega al suelo cuando su altura calculada es cero.</p></div>
+<div class="formula"><strong>Fórmulas usadas</strong><p>Posición horizontal: x = v₀t + ½at²</p><p>Velocidad horizontal: v = v₀ + at</p><p>Caída vertical desde reposo: d = ½gt² · h = h₀ − d</p><p>Caída libre vertical: h = h₀ + v₀t − ½gt² · v = v₀ − gt</p><p>Fuerza: F = ma · Peso: P = mg</p><p class="small">La animación muestra el recorrido hasta que el objeto toca el suelo. Si el tiempo ingresado es mayor, se detiene al impactar.</p></div>
 </section>
 <section class="card" aria-labelledby="visualTitle">
 <h2 id="visualTitle">Movimiento del objeto</h2>
@@ -64,13 +64,16 @@ function values(){
  if(![mass,v0,accInput,forceInput,gravity,time,height].every(Number.isFinite)||mass<=0||gravity<0||time<=0||height<0)throw new Error('Revisa los datos: masa y tiempo deben ser mayores que cero; gravedad y altura no pueden ser negativas.');
  if(type==='vertical'){
   const fallTime=gravity===0?(v0<0?height/(-v0):Infinity):Math.max(0,(v0+Math.sqrt(v0*v0+2*gravity*height))/gravity);
-  const position=t=>{const elapsed=Math.min(t,fallTime);return Math.max(0,height+v0*elapsed-0.5*gravity*elapsed*elapsed)};
-  const finalHeight=position(time),elapsed=Math.min(time,fallTime);
-  return {type,mass,v0,a:gravity,force:mass*gravity,gravity,time,height,xFinal:finalHeight,vFinal:v0-gravity*elapsed,heightFinal:finalHeight,drop:height-finalHeight,fallTime,posFn:position};
+  const duration=Math.min(time,fallTime);
+  const position=t=>{const elapsed=Math.min(t,duration);return Math.max(0,height+v0*elapsed-0.5*gravity*elapsed*elapsed)};
+  const finalHeight=position(duration);
+  return {type,mass,v0,a:gravity,force:mass*gravity,gravity,time:duration,height,xFinal:finalHeight,vFinal:v0-gravity*duration,heightFinal:finalHeight,drop:height-finalHeight,fallTime,posFn:position};
  }
  const a=$('mode').value==='force'?forceInput/mass:accInput,force=$('mode').value==='force'?forceInput:mass*a;
- const position=t=>v0*t+0.5*a*t*t,rawDrop=0.5*gravity*time*time,drop=Math.min(height,rawDrop),fallTime=gravity===0?Infinity:Math.sqrt(2*height/gravity);
- return {type,mass,v0,a,force,gravity,time,height,xFinal:position(time),vFinal:v0+a*time,heightFinal:Math.max(0,height-rawDrop),drop,fallTime,posFn:position};
+ const fallTime=gravity===0?Infinity:Math.sqrt(2*height/gravity),duration=Math.min(time,fallTime);
+ const position=t=>{const elapsed=Math.min(t,duration);return v0*elapsed+0.5*a*elapsed*elapsed};
+ const rawDrop=0.5*gravity*duration*duration,drop=Math.min(height,rawDrop);
+ return {type,mass,v0,a,force,gravity,time:duration,height,xFinal:position(duration),vFinal:v0+a*duration,heightFinal:Math.max(0,height-rawDrop),drop,fallTime,posFn:position};
 }
 function fmt(n,d=2){return Number.isFinite(n)?n.toFixed(d):'No llega al suelo'}
 function updateLabels(data){const vert=data.type==='vertical';$('v0Label').textContent=vert?'Velocidad inicial vertical (m/s) — positiva hacia arriba':'Velocidad inicial horizontal (m/s)';$('dropLabel').textContent=vert?'Descenso neto desde la altura inicial':'Distancia vertical de caída';$('positionLabel').textContent=vert?'Altura final (y)':'Posición horizontal (x)';$('velocityLabel').textContent=vert?'Velocidad vertical final o al impacto':'Velocidad horizontal final';$('accLabel').textContent=vert?'Aceleración gravitacional':'Aceleración horizontal usada';$('forceLabel').textContent=vert?'Fuerza de gravedad':'Fuerza horizontal';$('chartTitle').textContent=vert?'Gráfica de altura en función del tiempo':'Gráfica de posición horizontal';$('chartLegend').textContent=vert?'y (m) a lo largo del tiempo':'x (m) a lo largo del tiempo';$('accModeWrap').style.display=vert?'none':'block';$('accField').style.display=vert?'none':'block';$('forceField').style.display=vert?'none':'block';$('accMetric').style.display=vert?'none':'block';$('forceMetric').style.display=vert?'none':'block';$('interpretation').innerHTML=vert?'<strong>Interpretación:</strong> en caída libre ideal, la aceleración es la gravedad y no depende de la masa. Después del impacto, la altura queda en cero y se muestra la velocidad del impacto. La velocidad inicial positiva apunta hacia arriba; si se suelta desde el reposo, escribe 0. No se considera resistencia del aire.':'<strong>Interpretación:</strong> la masa y la fuerza determinan la aceleración cuando se elige el modo “fuerza ÷ masa”. La gravedad afecta la caída vertical; en este modelo simple no se calcula la resistencia del aire.'}
